@@ -7,7 +7,7 @@ import 'dotenv/config';
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { loadKnowledge } from './knowledge.js';
-import { answersEnabled, isClearQuestion, looksLikeQuestion, suggestAnswer } from './answer.js';
+import { answersEnabled, isClearQuestion, looksLikeQuestion, suggestAnswer, warmCache } from './answer.js';
 import { clearDocs, docsStatus, loadDocs, searchDocs } from './docs.js';
 
 const PORT = Number(process.env.PORT) || 3001;
@@ -111,6 +111,9 @@ wss.on('connection', (client) => {
   let lastTurn = '';
   const activeAnswers = new Set(); // in-flight answers, cancelled only if the extension disconnects
 
+  // Pre-load the knowledge base into the prompt cache so the first answer is fast
+  if (answersEnabled) warmCache(knowledge.text);
+
   send(client, {
     type: 'status',
     answers: answersEnabled,
@@ -126,6 +129,7 @@ wss.on('connection', (client) => {
       return;
     }
     // Let every answer finish: a new question no longer cancels the previous answer
+    const heardAt = Date.now();
     const controller = new AbortController();
     activeAnswers.add(controller);
 
@@ -133,7 +137,7 @@ wss.on('connection', (client) => {
     console.log(`${force ? 'Question' : 'Maybe a question'}: "${turn}"`);
 
     // Pull the company doc excerpts that best match this question (plus a bit of context)
-    const docs = searchDocs(`${context.slice(-1).join(' ')} ${turn}`);
+    const docs = searchDocs(`${context.slice(-1).join(' ')} ${turn}`, 3);
 
     suggestAnswer({
       knowledge: knowledge.text,
@@ -144,12 +148,13 @@ wss.on('connection', (client) => {
       signal: controller.signal,
       send: (msg) => send(client, msg),
     })
-      .then(({ answered, reason, stopReason }) => {
+      .then(({ answered, reason, stopReason, timing }) => {
+        const waited = Date.now() - heardAt;
         if (answered) {
-          console.log(`  → answered (stop_reason: ${stopReason})`);
+          console.log(`  → answered (stop_reason: ${stopReason}) | ${timing}`);
           return;
         }
-        console.log(`  → no answer: ${reason}`);
+        console.log(`  → no answer: ${reason}${timing ? ` | ${timing}` : ''} (${waited}ms)`);
         if (reason === 'AI replied NO_QUESTION' && !force) {
           send(client, { type: 'skipped', question: turn });
         } else {
@@ -217,8 +222,9 @@ wss.on('connection', (client) => {
       // Only finished phrases are used; partial text is ignored
       if (msg.is_final) {
         currentTurn = `${currentTurn} ${alt.transcript}`.trim();
-        // A clear question mark at a pause: answer now instead of waiting for the full turn end
-        if (msg.speech_final && currentTurn.endsWith('?')) finishTurn();
+        // Speaker paused on something that's clearly a question: answer now
+        // instead of waiting a full second for the turn to end
+        if (msg.speech_final && isClearQuestion(currentTurn)) finishTurn();
       }
     } else if (msg.type === 'UtteranceEnd') {
       finishTurn();

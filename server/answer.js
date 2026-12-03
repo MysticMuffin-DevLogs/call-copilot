@@ -37,8 +37,14 @@ Which source to use:
 - TECHNICAL / PRODUCT / INDUSTRY questions: answer from the company docs excerpts. Do NOT mention Daniel's experience, resume, or past employers. If the docs don't cover it, use well-established general knowledge.
 - Questions ABOUT DANIEL: answer only from the knowledge base (resume + accomplishments). Never invent experience, employers, numbers, or tools. If it isn't covered, give an honest angle he could take instead.
 
+What to showcase in answers ABOUT DANIEL (only what the knowledge base supports):
+- Cross-functional work: name the teams he brought together (engineering, product, compliance, sales, relationship/account teams, the client's developers) and what he did to align them.
+- Technical leadership: show him driving the technical conversation: running discovery, making the architecture call, translating business needs into a technical plan, unblocking engineers.
+- Pick the story that best shows both, then end on the result (a number if there is one).
+- Keep it humble and natural: "I pulled engineering and product together…", not "I spearheaded cross-functional synergy". Credit the team where it fits.
+
 How it should sound:
-- 1–3 sentences, under 60 words. Short enough to glance at and say naturally.
+- 1–3 sentences. Under 60 words for technical answers; up to about 75 words for stories about Daniel. Short enough to glance at and say naturally.
 - Like Daniel talking to a colleague: plain words, contractions, first person ("I").
 - Refer to the company and its product as "you/your" (e.g., "your payouts API"), not "we/our".
 - Lead with the answer. No intro like "Great question" or "So, essentially".
@@ -53,13 +59,11 @@ Format exactly:
 const SKIP_RULE = `This turn might not be a question. Reply with exactly NO_QUESTION only if it is clearly not something Daniel should respond to: small talk, greetings, logistics ("can you hear me?"), the other person describing themselves or their company without asking anything, or them answering their own question. When in doubt, answer.`;
 
 /**
- * Streams a suggested answer. Returns { answered, reason?, stopReason? }.
+ * Streams a suggested answer. Returns { answered, reason?, stopReason?, timing? }.
  * send() delivers messages to the side panel.
  */
-export async function suggestAnswer({ knowledge, docs, history, turn, force, signal, send }) {
-  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-
-  const system = [
+function buildSystem(knowledge) {
+  return [
     { type: 'text', text: INSTRUCTIONS },
     {
       type: 'text',
@@ -67,6 +71,37 @@ export async function suggestAnswer({ knowledge, docs, history, turn, force, sig
       cache_control: { type: 'ephemeral' }, // cached between questions: faster + cheaper
     },
   ];
+}
+
+/**
+ * Loads the knowledge base into the prompt cache when you press Start,
+ * so the first real question of the call is as fast as the rest.
+ */
+export async function warmCache(knowledge) {
+  if (!client) return;
+  const started = Date.now();
+  try {
+    const res = await client.messages.create({
+      model: MODEL,
+      max_tokens: 1,
+      thinking: { type: 'disabled' },
+      system: buildSystem(knowledge),
+      messages: [{ role: 'user', content: 'Ready.' }],
+    });
+    const u = res.usage || {};
+    console.log(
+      `Cache warmed in ${Date.now() - started}ms (written: ${u.cache_creation_input_tokens ?? 0}, read: ${u.cache_read_input_tokens ?? 0} tokens)`
+    );
+  } catch (err) {
+    console.warn('Cache warm-up failed:', err.message);
+  }
+}
+
+export async function suggestAnswer({ knowledge, docs, history, turn, force, signal, send }) {
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const t0 = Date.now();
+  let firstTokenMs = null;
+  const system = buildSystem(knowledge);
 
   const context = history.length ? history.map((t) => `- ${t}`).join('\n') : '(start of call)';
   const docsSection = docs
@@ -100,6 +135,7 @@ ${force ? 'This is a question for Daniel. Answer it in the format above.' : SKIP
   for await (const event of stream) {
     if (event.type !== 'content_block_delta' || event.delta.type !== 'text_delta') continue;
     const text = event.delta.text;
+    if (firstTokenMs === null) firstTokenMs = Date.now() - t0;
 
     if (started) {
       send({ type: 'answer_delta', id, text });
@@ -124,9 +160,11 @@ ${force ? 'This is a question for Daniel. Answer it in the format above.' : SKIP
   // Why did the response end? (end_turn = normal, max_tokens = too long, refusal = safety stop)
   const final = await stream.finalMessage().catch(() => null);
   const stopReason = final?.stop_reason || 'unknown';
+  const usage = final?.usage || {};
+  const timing = `first words ${firstTokenMs ?? '-'}ms, done ${Date.now() - t0}ms, cached ${usage.cache_read_input_tokens ?? 0} tokens`;
 
   if (!started && !buffer.trim()) {
-    return { answered: false, reason: `empty reply (stop_reason: ${stopReason})`, stopReason };
+    return { answered: false, reason: `empty reply (stop_reason: ${stopReason})`, stopReason, timing };
   }
 
   if (!started) {
@@ -139,5 +177,5 @@ ${force ? 'This is a question for Daniel. Answer it in the format above.' : SKIP
     send({ type: 'answer_delta', id, text: `\n\n_(answer stopped early: ${stopReason})_` });
   }
   send({ type: 'answer_end', id });
-  return { answered: true, stopReason };
+  return { answered: true, stopReason, timing };
 }
