@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Call Copilot",
+  "version": "0.1.0",
+  "description": "Live call transcription with suggested answers from your experience.",
+  "permissions": ["sidePanel", "tabCapture", "activeTab", "tabs"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open Call Copilot"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  }
+}

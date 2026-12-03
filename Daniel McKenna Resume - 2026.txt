@@ -1,0 +1,77 @@
+﻿DANIEL McKENNA
+Solution Architect | Solutions Engineer | FinTech Payments & API Integrations
+801-389-2011 • mckenna.daniel15@gmail.com
+LinkedIn: linkedin.com/in/dmckenna15
+________________
+
+
+EXECUTIVE SUMMARY
+❖ FinTech integration leader with deep experience delivering enterprise-scale payment and API-driven solutions across SaaS environments.
+❖ Owns full lifecycle delivery from technical discovery through implementation and go-live, aligning business requirements with scalable system architecture.
+❖ Proven success driving $27M+ in ARR as an Engagement Manager and $10M+ in ARR as a Solution Architect through enterprise and gaming onboarding, solution design, and client expansion.
+❖ Strong cross-functional leader partnering with engineering, product, and compliance teams to deliver secure, high-performing integrations.
+❖ Builds AI-powered tools that automate integration delivery and surface instant answers on live client calls.
+________________
+
+
+SKILLS & EXPERTISE
+Integration & Implementation
+Enterprise integrations, implementation lifecycle management, technical discovery, requirements gathering, go-live execution
+Solution Architecture
+API architecture (REST/SOAP), system design, integration frameworks, SaaS & cloud platforms (AWS/GCP), JavaScript (working knowledge), HTML/CSS, basic SQL
+Sales Engineering & Client Engagement
+Technical consulting, solution design, stakeholder alignment, cross-functional leadership, enterprise relationship management
+Payments & Compliance
+Payment systems, card rails, transaction flows, PCI-DSS, NACHA, tokenization, RTP, Tokenization
+Tools
+Salesforce, Postman, Jira, HubSpot, Confluence, GitHub, Claude, ChatGPT
+
+
+AI & Automation: AI-powered internal tools, LLM integrations, knowledge retrieval assistants, workflow automation, prompt engineering
+________________
+
+
+PROFESSIONAL EXPERIENCE
+
+
+Trustly Inc. — Solution Architect
+ 2026 - Present
+● Designed end-to-end payment integration architectures leveraging RESTful APIs, ensuring scalability, security, and high transaction reliability
+● Drove $10M+ in annual recurring revenue by architecting and launching enterprise and gaming client integrations
+● Led deep technical discovery sessions with enterprise and gaming clients to translate business requirements into structured integration designs and solution blueprints
+● Defined API workflows, authentication models, and data exchange patterns to support seamless bank-to-bank payment experiences
+● Partnered with engineering teams to align client requirements with platform capabilities, influencing product and integration design decisions
+● Acted as escalation point for complex integration challenges, troubleshooting API behavior, edge cases, and performance issues
+● Guided client development teams through implementation best practices, including API usage, testing strategies, and go-live readiness
+● Ensured compliance with payment regulations and security standards (PCI, NACHA), incorporating requirements into solution architecture
+● Created reusable integration patterns and architectural standards to reduce implementation time and improve consistency across enterprise deployments
+● Built an AI-powered integration package generator that produces sandbox credentials, a demo test website, Postman collections, PDF architecture diagrams, and an integration-pitfalls guide for each client, saving 5–10 hours per week
+● Built an AI knowledge assistant connected to developer docs, GitHub, Confluence, and Salesforce that surfaces suggested answers within about 1 second during live client calls, reducing research time and accelerating new-hire ramp-up
+________________
+
+
+Trustly Inc. — Senior Engagement Manager
+2021 – 2026
+● Delivered enterprise-scale payment integrations enabling $27M+ in annual recurring revenue through onboarding and expansion initiatives
+● Led full implementation lifecycle: discovery, requirements definition, solution architecture, integration, testing, and go-live
+● Acted as primary technical advisor to enterprise clients, guiding architecture decisions and solution strategy
+● Partnered cross-functionally with engineering, product, and compliance teams to deliver scalable, secure API-based solutions
+● Developed standardized integration frameworks that reduced deployment timelines and improved reliability
+________________
+
+
+Global Payments Integrated — Integration Specialist
+2019 – 2021
+● Led REST API and payment gateway integrations for enterprise partners across card payment rails
+● Guided client development teams through API onboarding, testing, troubleshooting, and go-live
+● Enforced PCI-DSS, NACHA, and tokenization requirements to secure transaction processing
+● Improved internal workflows and documentation to streamline implementation and support processes
+________________
+
+
+EDUCATION
+DevPoint Labs — Full-Stack Development Program
+
+
+DevMountain — Software Development Program
+BYU Idaho B.S. Software Development (In Progress)

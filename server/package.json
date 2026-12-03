@@ -1,0 +1,14 @@
+{
+  "name": "call-copilot-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local server for Call Copilot: holds API keys and relays call audio to Deepgram.",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "ws": "^8.18.0"
+  }
+}
