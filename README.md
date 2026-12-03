@@ -45,3 +45,4 @@ API keys live only in `server/.env` on this computer — never in the extension.
 - [ ] Step 3 — Question detection + suggested answers (Claude API) from resume and accomplishments
 - [ ] Step 4 — Company dev-docs URL crawler
 - [ ] Step 5 — Polish: answer history, hotkey, cost controls
+# call-copilot
