@@ -1,2 +1,5 @@
 node_modules/
 .env
+
+# Personal knowledge base (resume, accomplishments): keep it off GitHub
+knowledge/

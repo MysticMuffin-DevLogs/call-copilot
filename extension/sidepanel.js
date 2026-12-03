@@ -1,12 +1,15 @@
 // Call Copilot — side panel
 // Captures the current tab's audio, streams it to the local server,
-// and shows the live transcript.
+// shows the live transcript, and shows suggested answers to questions.
 
 const SERVER_URL = 'ws://localhost:3001/listen';
 
 const toggleBtn = document.getElementById('toggle');
 const clearBtn = document.getElementById('clear');
+const askBtn = document.getElementById('ask');
 const statusEl = document.getElementById('status');
+const infoEl = document.getElementById('info');
+const answersEl = document.getElementById('answers');
 const transcriptEl = document.getElementById('transcript');
 const interimEl = document.getElementById('interim');
 
@@ -14,12 +17,18 @@ let ws = null;
 let stream = null;
 let recorder = null;
 let audioCtx = null;
-let currentLine = null; // the paragraph we're adding final text to
+let currentLine = null; // the transcript paragraph we're adding final text to
+const answerCards = new Map(); // answer id → { el, body, raw }
 
 toggleBtn.addEventListener('click', () => (recorder ? stop() : start()));
+askBtn.addEventListener('click', () => {
+  if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ask' }));
+});
 clearBtn.addEventListener('click', () => {
   transcriptEl.innerHTML = '';
   interimEl.textContent = '';
+  answersEl.innerHTML = '<p class="empty">Answers appear here when someone asks you a question.</p>';
+  answerCards.clear();
   currentLine = null;
 });
 
@@ -63,6 +72,7 @@ async function start() {
 
     toggleBtn.textContent = 'Stop listening';
     toggleBtn.classList.add('active');
+    askBtn.disabled = false;
     setStatus(`Listening to: ${tab.title}`);
   } catch (err) {
     console.error(err);
@@ -96,10 +106,17 @@ function cleanup() {
   currentLine = null;
   toggleBtn.textContent = 'Start listening';
   toggleBtn.classList.remove('active');
+  askBtn.disabled = true;
 }
+
+// ---------- Messages from the server ----------
 
 function handleMessage(msg) {
   switch (msg.type) {
+    case 'status':
+      showServerStatus(msg);
+      break;
+
     case 'transcript':
       if (msg.isFinal) {
         addFinalText(msg.text, msg.speaker);
@@ -109,14 +126,94 @@ function handleMessage(msg) {
         interimEl.textContent = msg.text;
       }
       break;
+
     case 'utterance_end':
       currentLine = null;
       break;
+
+    case 'answer_start':
+      startAnswer(msg.id, msg.question);
+      break;
+
+    case 'answer_delta': {
+      const card = answerCards.get(msg.id);
+      if (!card) break;
+      card.raw += msg.text;
+      card.body.innerHTML = renderMarkdown(card.raw);
+      break;
+    }
+
+    case 'answer_end':
+      answerCards.get(msg.id)?.el.classList.remove('streaming');
+      break;
+
     case 'error':
-      setStatus(msg.message, true);
+      setInfo(msg.message, true);
       break;
   }
 }
+
+function showServerStatus({ answers, knowledgeFiles = [] }) {
+  if (!answers) {
+    setInfo('No ANTHROPIC_API_KEY in server/.env: transcript only.', true);
+  } else if (!knowledgeFiles.length) {
+    setInfo('No files in the knowledge folder: answers won\'t use your experience.', true);
+  } else {
+    setInfo(`Knowledge loaded: ${knowledgeFiles.join(', ')}`);
+  }
+}
+
+// ---------- Suggested answers ----------
+
+function startAnswer(id, question) {
+  answersEl.querySelector('.empty')?.remove();
+
+  const el = document.createElement('div');
+  el.className = 'answer streaming';
+
+  const asked = document.createElement('p');
+  asked.className = 'asked';
+  asked.textContent = `Heard: "${question}"`;
+
+  const body = document.createElement('div');
+  el.append(asked, body);
+  answersEl.prepend(el); // newest on top
+
+  answerCards.set(id, { el, body, raw: '' });
+  window.scrollTo(0, 0);
+}
+
+// Tiny markdown renderer: **bold**, "- " bullets, paragraphs.
+function renderMarkdown(text) {
+  const escape = (s) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const inline = (s) => escape(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+  let html = '';
+  let inList = false;
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    const bullet = line.match(/^[-•*]\s+(.*)/);
+    if (bullet) {
+      if (!inList) {
+        html += '<ul>';
+        inList = true;
+      }
+      html += `<li>${inline(bullet[1])}</li>`;
+    } else {
+      if (inList) {
+        html += '</ul>';
+        inList = false;
+      }
+      html += `<p>${inline(line)}</p>`;
+    }
+  }
+  if (inList) html += '</ul>';
+  return html;
+}
+
+// ---------- Transcript ----------
 
 function addFinalText(text, speaker) {
   if (!currentLine || currentLine.dataset.speaker !== String(speaker)) {
@@ -137,12 +234,18 @@ function addFinalText(text, speaker) {
 
   const body = currentLine.querySelector('.text');
   body.textContent = body.textContent ? `${body.textContent} ${text}` : text;
-  window.scrollTo(0, document.body.scrollHeight);
 }
+
+// ---------- Helpers ----------
 
 function setStatus(text, isError = false) {
   statusEl.textContent = text;
   statusEl.classList.toggle('error', isError);
+}
+
+function setInfo(text, isError = false) {
+  infoEl.textContent = text;
+  infoEl.classList.toggle('error', isError);
 }
 
 function friendlyError(err) {

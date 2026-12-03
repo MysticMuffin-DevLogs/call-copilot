@@ -1,13 +1,14 @@
 {
   "name": "call-copilot-server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Local server for Call Copilot: holds API keys and relays call audio to Deepgram.",
+  "description": "Local server for Call Copilot: holds API keys, relays call audio to Deepgram, and gets suggested answers from Claude.",
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "dotenv": "^16.4.5",
     "ws": "^8.18.0"
   }

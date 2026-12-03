@@ -1,17 +1,24 @@
 // Call Copilot — local server
-// Holds your API keys (from .env) and relays call audio from the Chrome
-// extension to Deepgram for live transcription. Runs only on your machine.
+// Holds your API keys (from .env), relays call audio from the Chrome extension
+// to Deepgram for live transcription, and asks Claude for suggested answers.
+// Runs only on your machine.
 
 import 'dotenv/config';
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
+import { loadKnowledge } from './knowledge.js';
+import { answersEnabled, looksLikeQuestion, suggestAnswer } from './answer.js';
 
 const PORT = Number(process.env.PORT) || 3001;
 const DEEPGRAM_API_KEY = process.env.DEEPGRAM_API_KEY;
+const HISTORY_TURNS = 8; // how many previous turns Claude sees for context
 
 if (!DEEPGRAM_API_KEY) {
   console.error('Missing DEEPGRAM_API_KEY. Copy .env.example to .env and paste your key in.');
   process.exit(1);
+}
+if (!answersEnabled) {
+  console.warn('No ANTHROPIC_API_KEY in .env: transcript only, no suggested answers.');
 }
 
 // Deepgram live transcription settings
@@ -31,7 +38,7 @@ const DEEPGRAM_URL =
 const server = http.createServer((req, res) => {
   if (req.url === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true }));
+    res.end(JSON.stringify({ ok: true, answers: answersEnabled }));
     return;
   }
   res.writeHead(404);
@@ -48,6 +55,63 @@ const wss = new WebSocketServer({
 wss.on('connection', (client) => {
   console.log('Extension connected');
 
+  // Per-call state
+  const knowledge = loadKnowledge();
+  const history = []; // finished turns from the other side
+  let currentTurn = ''; // final text of the turn in progress
+  let lastTurn = '';
+  let answerController = null; // lets a new question cancel an older answer
+
+  send(client, {
+    type: 'status',
+    answers: answersEnabled,
+    knowledgeFiles: knowledge.files,
+  });
+
+  // ---------- Suggested answers ----------
+
+  function runAnswer(turn, force) {
+    if (!answersEnabled) {
+      send(client, { type: 'error', message: 'Add ANTHROPIC_API_KEY to server/.env for suggested answers.' });
+      return;
+    }
+    answerController?.abort();
+    const controller = new AbortController();
+    answerController = controller;
+
+    const context = history.filter((t) => t !== turn).slice(-HISTORY_TURNS);
+    console.log(`${force ? 'Answering (manual)' : 'Checking'}: "${turn}"`);
+
+    suggestAnswer({
+      knowledge: knowledge.text,
+      history: context,
+      turn,
+      force,
+      signal: controller.signal,
+      send: (msg) => send(client, msg),
+    })
+      .then((answered) => {
+        if (!answered) console.log('  → not a question, skipped');
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return; // replaced by a newer question
+        console.error('Claude error:', err.message);
+        send(client, { type: 'error', message: `Claude: ${err.message}` });
+      });
+  }
+
+  function finishTurn() {
+    const turn = currentTurn.trim();
+    currentTurn = '';
+    if (!turn) return;
+    lastTurn = turn;
+    history.push(turn);
+    if (history.length > 50) history.shift();
+    if (answersEnabled && looksLikeQuestion(turn)) runAnswer(turn, false);
+  }
+
+  // ---------- Deepgram ----------
+
   const deepgram = new WebSocket(DEEPGRAM_URL, {
     headers: { Authorization: `Token ${DEEPGRAM_API_KEY}` },
   });
@@ -63,7 +127,6 @@ wss.on('connection', (client) => {
     keepAlive = setInterval(() => {
       if (deepgram.readyState === WebSocket.OPEN) deepgram.send(JSON.stringify({ type: 'KeepAlive' }));
     }, 8000);
-    send(client, { type: 'status', status: 'transcribing' });
   });
 
   deepgram.on('unexpected-response', (_req, res) => {
@@ -84,6 +147,7 @@ wss.on('connection', (client) => {
     if (msg.type === 'Results') {
       const alt = msg.channel?.alternatives?.[0];
       if (!alt?.transcript) return;
+
       send(client, {
         type: 'transcript',
         text: alt.transcript,
@@ -91,8 +155,15 @@ wss.on('connection', (client) => {
         speechFinal: Boolean(msg.speech_final),
         speaker: alt.words?.[0]?.speaker ?? null,
       });
+
+      if (msg.is_final) {
+        currentTurn = `${currentTurn} ${alt.transcript}`.trim();
+        // A clear question mark at a pause: answer now instead of waiting for the full turn end
+        if (msg.speech_final && currentTurn.endsWith('?')) finishTurn();
+      }
     } else if (msg.type === 'UtteranceEnd') {
       send(client, { type: 'utterance_end' });
+      finishTurn();
     }
   });
 
@@ -107,15 +178,37 @@ wss.on('connection', (client) => {
     if (client.readyState === WebSocket.OPEN) client.close();
   });
 
-  // Audio chunks from the extension → Deepgram
+  // ---------- Messages from the extension ----------
+
   client.on('message', (data, isBinary) => {
-    if (!isBinary) return;
-    if (deepgram.readyState === WebSocket.OPEN) deepgram.send(data);
-    else if (deepgram.readyState === WebSocket.CONNECTING) pending.push(data);
+    if (isBinary) {
+      // Audio chunk → Deepgram
+      if (deepgram.readyState === WebSocket.OPEN) deepgram.send(data);
+      else if (deepgram.readyState === WebSocket.CONNECTING) pending.push(data);
+      return;
+    }
+
+    let msg;
+    try {
+      msg = JSON.parse(data.toString());
+    } catch {
+      return;
+    }
+
+    // "Answer last question" button
+    if (msg.type === 'ask') {
+      const turn = currentTurn.trim() || lastTurn;
+      if (!turn) {
+        send(client, { type: 'error', message: 'Nothing to answer yet.' });
+        return;
+      }
+      runAnswer(turn, true);
+    }
   });
 
   client.on('close', () => {
     console.log('Extension disconnected');
+    answerController?.abort();
     if (deepgram.readyState === WebSocket.OPEN) {
       deepgram.send(JSON.stringify({ type: 'CloseStream' }));
       setTimeout(() => deepgram.terminate(), 1000);
