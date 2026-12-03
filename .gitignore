@@ -3,3 +3,6 @@ node_modules/
 
 # Personal knowledge base (resume, accomplishments): keep it off GitHub
 knowledge/
+
+# Crawled company docs (re-created when you load docs)
+server/docs-cache.json

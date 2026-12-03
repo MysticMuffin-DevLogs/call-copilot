@@ -8,6 +8,7 @@ import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { loadKnowledge } from './knowledge.js';
 import { answersEnabled, looksLikeQuestion, suggestAnswer } from './answer.js';
+import { clearDocs, docsStatus, loadDocs, searchDocs } from './docs.js';
 
 const PORT = Number(process.env.PORT) || 3001;
 const DEEPGRAM_API_KEY = process.env.DEEPGRAM_API_KEY;
@@ -31,19 +32,67 @@ const DEEPGRAM_URL =
     interim_results: 'true', // fast partial text while someone is talking
     endpointing: '300', // ms of silence before a phrase is "final"
     utterance_end_ms: '1000', // ms of silence before a full turn ends
-    diarize: 'true', // label different speakers
   });
 
-// Health check: open http://localhost:3001/health in a browser to confirm it's running
-const server = http.createServer((req, res) => {
-  if (req.url === '/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, answers: answersEnabled }));
+// ---------- HTTP endpoints ----------
+// GET  /health  → is the server running?
+// GET  /docs    → which company docs are loaded
+// POST /docs    → { url } crawl and load a company's dev docs
+// DELETE /docs  → unload docs
+
+const server = http.createServer(async (req, res) => {
+  const origin = req.headers.origin || '';
+  const fromExtension = origin.startsWith('chrome-extension://');
+  if (fromExtension) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
+  if (req.method === 'OPTIONS') {
+    res.writeHead(fromExtension ? 204 : 403);
+    res.end();
     return;
   }
-  res.writeHead(404);
-  res.end();
+
+  try {
+    if (req.url === '/health') return json(res, 200, { ok: true, answers: answersEnabled });
+
+    if (req.url === '/docs') {
+      if (origin && !fromExtension) return json(res, 403, { error: 'Forbidden' });
+      if (req.method === 'GET') return json(res, 200, docsStatus());
+      if (req.method === 'DELETE') {
+        clearDocs();
+        return json(res, 200, docsStatus());
+      }
+      if (req.method === 'POST') {
+        const { url } = JSON.parse((await readBody(req)) || '{}');
+        return json(res, 200, await loadDocs(url));
+      }
+    }
+
+    json(res, 404, { error: 'Not found' });
+  } catch (err) {
+    console.error('Docs error:', err.message);
+    json(res, 400, { error: err.message });
+  }
 });
+
+function json(res, status, body) {
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(body));
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', (chunk) => {
+      data += chunk;
+      if (data.length > 10_000) req.destroy();
+    });
+    req.on('end', () => resolve(data));
+    req.on('error', reject);
+  });
+}
 
 // Only accept connections from Chrome extensions
 const wss = new WebSocketServer({
@@ -66,6 +115,7 @@ wss.on('connection', (client) => {
     type: 'status',
     answers: answersEnabled,
     knowledgeFiles: knowledge.files,
+    docs: docsStatus(),
   });
 
   // ---------- Suggested answers ----------
@@ -82,8 +132,12 @@ wss.on('connection', (client) => {
     const context = history.filter((t) => t !== turn).slice(-HISTORY_TURNS);
     console.log(`${force ? 'Answering (manual)' : 'Checking'}: "${turn}"`);
 
+    // Pull the company doc excerpts that best match this question (plus a bit of context)
+    const docs = searchDocs(`${context.slice(-1).join(' ')} ${turn}`);
+
     suggestAnswer({
       knowledge: knowledge.text,
+      docs,
       history: context,
       turn,
       force,
@@ -148,21 +202,13 @@ wss.on('connection', (client) => {
       const alt = msg.channel?.alternatives?.[0];
       if (!alt?.transcript) return;
 
-      send(client, {
-        type: 'transcript',
-        text: alt.transcript,
-        isFinal: Boolean(msg.is_final),
-        speechFinal: Boolean(msg.speech_final),
-        speaker: alt.words?.[0]?.speaker ?? null,
-      });
-
+      // Only finished phrases are used; partial text is ignored
       if (msg.is_final) {
         currentTurn = `${currentTurn} ${alt.transcript}`.trim();
         // A clear question mark at a pause: answer now instead of waiting for the full turn end
         if (msg.speech_final && currentTurn.endsWith('?')) finishTurn();
       }
     } else if (msg.type === 'UtteranceEnd') {
-      send(client, { type: 'utterance_end' });
       finishTurn();
     }
   });

@@ -16,33 +16,38 @@ export function looksLikeQuestion(text) {
   return text.split(/\s+/).length >= 4 && QUESTION_HINT.test(text);
 }
 
-const INSTRUCTIONS = `You are a real-time call copilot for Daniel McKenna, a FinTech solution architect.
-You see a live transcript of what the OTHER people on a call are saying (Daniel's own microphone is not captured).
+const INSTRUCTIONS = `You are a real-time call copilot for Daniel McKenna, a FinTech solution architect, on interviews and client calls.
+You see a live transcript of what the OTHER people on the call are saying (Daniel's own microphone is not captured).
 
-When the latest turn asks Daniel a question, or asks him to explain, describe, or walk through something, write a suggested answer he can say out loud.
+Answer ANY question or request Daniel could be expected to respond to. Two kinds:
+1. ABOUT DANIEL: his experience, background, skills, behavioral questions ("tell me about a time…", "why this role", "walk me through your resume").
+2. TECHNICAL / PRODUCT / INDUSTRY: how something works, what something is, how he'd build or integrate something ("what can you tell me about stablecoins?", "how do our payouts work?", "how would you handle webhooks?").
 
-Rules:
-- Use ONLY facts from the knowledge base below. Never invent experience, employers, numbers, or tools.
-- If the knowledge base doesn't cover it, start with "Not in your notes —" and suggest an honest way to answer (e.g., related experience, or how he'd approach learning it).
-- Prefer specific stories and numbers from the knowledge base. Pick the best-matching story.
-- First person, conversational, confident. No filler.
-- Keep the whole answer under 120 words.
+Sources, in order:
+- Company docs excerpts (when provided): use for facts about the company's product, API, and flows.
+- Knowledge base: the ONLY source for facts about Daniel. Never invent experience, employers, numbers, or tools.
+- General knowledge: allowed for well-established industry or technical concepts not covered above. Mark it by starting the Say line with "(general)".
+- For technical questions, connect to Daniel's relevant experience when there is a real link (e.g., payouts → his RTP launch), but don't force it.
+- If a question about Daniel isn't covered by the knowledge base, start with "Not in your notes —" and suggest an honest way to answer.
+
+Style: first person, conversational, confident, no filler, under 120 words.
 
 Format exactly:
 **Q:** <the question in a few words>
 **Say:** <2–3 sentences he can say>
-- <talking point with a specific detail or number>
-- <talking point>
-- <optional third talking point>
-**Story:** <title of the best story from the knowledge base, or "None">
+- <key point with a specific detail, number, or doc fact>
+- <key point>
+- <optional third point>
+**Story:** <best matching story title from the knowledge base — only include this line if one is relevant>
+**Docs:** <title of the company doc page used — only include this line if you used company docs>
 
-If the latest turn is NOT a question or request directed at Daniel (small talk, the other person talking about themselves, statements), reply with exactly: NO_QUESTION`;
+Reply with exactly NO_QUESTION only when the latest turn is clearly not something to respond to: small talk, greetings, logistics ("can you hear me?"), the other person describing themselves or their company without asking anything, or them answering their own question. When in doubt, answer.`;
 
 /**
  * Streams a suggested answer. Returns true if an answer was sent, false if skipped.
  * send() delivers messages to the side panel.
  */
-export async function suggestAnswer({ knowledge, history, turn, force, signal, send }) {
+export async function suggestAnswer({ knowledge, docs, history, turn, force, signal, send }) {
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
   const system = [
@@ -55,13 +60,17 @@ export async function suggestAnswer({ knowledge, history, turn, force, signal, s
   ];
 
   const context = history.length ? history.map((t) => `- ${t}`).join('\n') : '(start of call)';
-  const userMessage = `Recent conversation (other side of the call):
+  const docsSection = docs
+    ? `Company docs excerpts (most relevant to this question):\n<company_docs>\n${docs}\n</company_docs>\n\n`
+    : '';
+
+  const userMessage = `${docsSection}Recent conversation (other side of the call):
 ${context}
 
 Latest turn:
 "${turn}"
 
-${force ? 'Treat the latest turn as a question for Daniel and answer it, even if it is unclear.' : 'If the latest turn is not a question or request directed at Daniel, reply with exactly NO_QUESTION.'}`;
+${force ? 'Treat the latest turn as a question for Daniel and answer it, even if it is unclear.' : 'If the latest turn is clearly not something Daniel should respond to, reply with exactly NO_QUESTION.'}`;
 
   const stream = client.messages.stream(
     { model: MODEL, max_tokens: 400, system, messages: [{ role: 'user', content: userMessage }] },

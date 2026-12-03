@@ -1,8 +1,10 @@
 // Call Copilot — side panel
 // Captures the current tab's audio, streams it to the local server,
-// shows the live transcript, and shows suggested answers to questions.
+// and shows suggested answers to questions asked on the call.
 
-const SERVER_URL = 'ws://localhost:3001/listen';
+const SERVER = 'localhost:3001';
+const SERVER_WS = `ws://${SERVER}/listen`;
+const SERVER_HTTP = `http://${SERVER}`;
 
 const toggleBtn = document.getElementById('toggle');
 const clearBtn = document.getElementById('clear');
@@ -10,14 +12,18 @@ const askBtn = document.getElementById('ask');
 const statusEl = document.getElementById('status');
 const infoEl = document.getElementById('info');
 const answersEl = document.getElementById('answers');
-const transcriptEl = document.getElementById('transcript');
-const interimEl = document.getElementById('interim');
+const docsForm = document.getElementById('docs-form');
+const docsUrl = document.getElementById('docs-url');
+const docsLoadBtn = document.getElementById('docs-load');
+const docsStatusEl = document.getElementById('docs-status');
+const docsClearBtn = document.getElementById('docs-clear');
+
+const EMPTY_ANSWERS = '<p class="empty">Answers appear here when someone asks you a question.</p>';
 
 let ws = null;
 let stream = null;
 let recorder = null;
 let audioCtx = null;
-let currentLine = null; // the transcript paragraph we're adding final text to
 const answerCards = new Map(); // answer id → { el, body, raw }
 
 toggleBtn.addEventListener('click', () => (recorder ? stop() : start()));
@@ -25,12 +31,11 @@ askBtn.addEventListener('click', () => {
   if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ask' }));
 });
 clearBtn.addEventListener('click', () => {
-  transcriptEl.innerHTML = '';
-  interimEl.textContent = '';
-  answersEl.innerHTML = '<p class="empty">Answers appear here when someone asks you a question.</p>';
+  answersEl.innerHTML = EMPTY_ANSWERS;
   answerCards.clear();
-  currentLine = null;
 });
+
+// ---------- Listening ----------
 
 async function start() {
   try {
@@ -52,11 +57,10 @@ async function start() {
     audioCtx.createMediaStreamSource(stream).connect(audioCtx.destination);
 
     // 3. Connect to the local server
-    ws = new WebSocket(SERVER_URL);
+    ws = new WebSocket(SERVER_WS);
     await new Promise((resolve, reject) => {
       ws.onopen = resolve;
-      ws.onerror = () =>
-        reject(new Error("Can't reach the local server. Is it running? (npm start in the server folder)"));
+      ws.onerror = () => reject(new Error(serverDownMessage()));
     });
     ws.onmessage = (event) => handleMessage(JSON.parse(event.data));
     ws.onclose = () => {
@@ -102,8 +106,6 @@ function cleanup() {
     ws = null;
   }
 
-  interimEl.textContent = '';
-  currentLine = null;
   toggleBtn.textContent = 'Start listening';
   toggleBtn.classList.remove('active');
   askBtn.disabled = true;
@@ -115,20 +117,6 @@ function handleMessage(msg) {
   switch (msg.type) {
     case 'status':
       showServerStatus(msg);
-      break;
-
-    case 'transcript':
-      if (msg.isFinal) {
-        addFinalText(msg.text, msg.speaker);
-        interimEl.textContent = '';
-        if (msg.speechFinal) currentLine = null; // speaker paused: start a new paragraph next time
-      } else {
-        interimEl.textContent = msg.text;
-      }
-      break;
-
-    case 'utterance_end':
-      currentLine = null;
       break;
 
     case 'answer_start':
@@ -153,15 +141,77 @@ function handleMessage(msg) {
   }
 }
 
-function showServerStatus({ answers, knowledgeFiles = [] }) {
+function showServerStatus({ answers, knowledgeFiles = [], docs }) {
   if (!answers) {
-    setInfo('No ANTHROPIC_API_KEY in server/.env: transcript only.', true);
+    setInfo('No ANTHROPIC_API_KEY in server/.env: no suggested answers.', true);
   } else if (!knowledgeFiles.length) {
-    setInfo('No files in the knowledge folder: answers won\'t use your experience.', true);
+    setInfo("No files in the knowledge folder: answers won't use your experience.", true);
   } else {
     setInfo(`Knowledge loaded: ${knowledgeFiles.join(', ')}`);
   }
+  if (docs) showDocsStatus(docs);
 }
+
+// ---------- Company docs ----------
+
+docsForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const url = docsUrl.value.trim();
+  if (!url) return;
+
+  docsLoadBtn.disabled = true;
+  docsLoadBtn.textContent = 'Loading…';
+  setDocsStatus('Reading docs… this can take up to a minute.');
+
+  try {
+    const res = await fetch(`${SERVER_HTTP}/docs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not load docs.');
+    showDocsStatus(data);
+    docsUrl.value = '';
+  } catch (err) {
+    setDocsStatus(err instanceof TypeError ? serverDownMessage() : err.message, 'error');
+  } finally {
+    docsLoadBtn.disabled = false;
+    docsLoadBtn.textContent = 'Load';
+  }
+});
+
+docsClearBtn.addEventListener('click', async () => {
+  try {
+    const res = await fetch(`${SERVER_HTTP}/docs`, { method: 'DELETE' });
+    showDocsStatus(await res.json());
+  } catch {
+    setDocsStatus(serverDownMessage(), 'error');
+  }
+});
+
+function showDocsStatus(docs) {
+  if (!docs?.loaded) {
+    setDocsStatus('No docs loaded.');
+    docsClearBtn.hidden = true;
+    return;
+  }
+  const host = new URL(docs.url).host;
+  const via = docs.source === 'crawl' ? '' : ` via ${docs.source}`;
+  setDocsStatus(`✓ ${host}: ${docs.pages} pages${via}`, 'ok');
+  docsClearBtn.hidden = false;
+}
+
+function setDocsStatus(text, kind = '') {
+  docsStatusEl.textContent = text;
+  docsStatusEl.className = kind;
+}
+
+// Show what's loaded when the panel opens
+fetch(`${SERVER_HTTP}/docs`)
+  .then((res) => res.json())
+  .then(showDocsStatus)
+  .catch(() => setDocsStatus('Server not running: start it to load docs.', 'error'));
 
 // ---------- Suggested answers ----------
 
@@ -185,8 +235,7 @@ function startAnswer(id, question) {
 
 // Tiny markdown renderer: **bold**, "- " bullets, paragraphs.
 function renderMarkdown(text) {
-  const escape = (s) =>
-    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const inline = (s) => escape(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 
   let html = '';
@@ -213,29 +262,6 @@ function renderMarkdown(text) {
   return html;
 }
 
-// ---------- Transcript ----------
-
-function addFinalText(text, speaker) {
-  if (!currentLine || currentLine.dataset.speaker !== String(speaker)) {
-    currentLine = document.createElement('p');
-    currentLine.className = 'line';
-    currentLine.dataset.speaker = String(speaker);
-
-    const label = document.createElement('span');
-    label.className = 'speaker';
-    label.textContent = speaker === null ? 'Speaker' : `Speaker ${speaker + 1}`;
-
-    const body = document.createElement('span');
-    body.className = 'text';
-
-    currentLine.append(label, body);
-    transcriptEl.append(currentLine);
-  }
-
-  const body = currentLine.querySelector('.text');
-  body.textContent = body.textContent ? `${body.textContent} ${text}` : text;
-}
-
 // ---------- Helpers ----------
 
 function setStatus(text, isError = false) {
@@ -246,6 +272,10 @@ function setStatus(text, isError = false) {
 function setInfo(text, isError = false) {
   infoEl.textContent = text;
   infoEl.classList.toggle('error', isError);
+}
+
+function serverDownMessage() {
+  return "Can't reach the local server. Is it running? (npm start in the server folder)";
 }
 
 function friendlyError(err) {

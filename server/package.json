@@ -1,6 +1,6 @@
 {
   "name": "call-copilot-server",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Local server for Call Copilot: holds API keys, relays call audio to Deepgram, and gets suggested answers from Claude.",
@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
+    "cheerio": "^1.2.0",
     "dotenv": "^16.4.5",
     "ws": "^8.18.0"
   }

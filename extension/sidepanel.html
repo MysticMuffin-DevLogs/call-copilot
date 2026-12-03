@@ -17,15 +17,19 @@
       <p id="info"></p>
     </header>
 
-    <section>
-      <h2>Suggested answers</h2>
-      <div id="answers"><p class="empty">Answers appear here when someone asks you a question.</p></div>
+    <section class="docs">
+      <h2>Company docs</h2>
+      <form id="docs-form">
+        <input id="docs-url" type="text" placeholder="https://docs.company.com" autocomplete="off" />
+        <button id="docs-load" type="submit">Load</button>
+      </form>
+      <p id="docs-status">No docs loaded.</p>
+      <button id="docs-clear" class="link" hidden>Remove docs</button>
     </section>
 
     <section>
-      <h2>Live transcript</h2>
-      <div id="transcript"></div>
-      <p id="interim"></p>
+      <h2>Suggested answers</h2>
+      <div id="answers"><p class="empty">Answers appear here when someone asks you a question.</p></div>
     </section>
 
     <script src="sidepanel.js"></script>
