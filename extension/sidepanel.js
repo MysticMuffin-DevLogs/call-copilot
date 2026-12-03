@@ -9,6 +9,9 @@ const SERVER_HTTP = `http://${SERVER}`;
 const toggleBtn = document.getElementById('toggle');
 const clearBtn = document.getElementById('clear');
 const askBtn = document.getElementById('ask');
+const typeForm = document.getElementById('type-form');
+const typeInput = document.getElementById('type-input');
+const typeSend = document.getElementById('type-send');
 const statusEl = document.getElementById('status');
 const infoEl = document.getElementById('info');
 const answersEl = document.getElementById('answers');
@@ -30,6 +33,20 @@ toggleBtn.addEventListener('click', () => (recorder ? stop() : start()));
 askBtn.addEventListener('click', () => {
   if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ask' }));
 });
+typeForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const text = typeInput.value.trim();
+  if (!text || ws?.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: 'ask', text }));
+  typeInput.value = '';
+});
+
+function setListeningControls(listening) {
+  askBtn.disabled = !listening;
+  typeInput.disabled = !listening;
+  typeSend.disabled = !listening;
+}
+
 clearBtn.addEventListener('click', () => {
   answersEl.innerHTML = EMPTY_ANSWERS;
   answerCards.clear();
@@ -76,7 +93,7 @@ async function start() {
 
     toggleBtn.textContent = 'Stop listening';
     toggleBtn.classList.add('active');
-    askBtn.disabled = false;
+    setListeningControls(true);
     setStatus(`Listening to: ${tab.title}`);
   } catch (err) {
     console.error(err);
@@ -108,7 +125,7 @@ function cleanup() {
 
   toggleBtn.textContent = 'Start listening';
   toggleBtn.classList.remove('active');
-  askBtn.disabled = true;
+  setListeningControls(false);
 }
 
 // ---------- Messages from the server ----------
@@ -128,6 +145,15 @@ function handleMessage(msg) {
       if (!card) break;
       card.raw += msg.text;
       card.body.innerHTML = renderMarkdown(card.raw);
+      break;
+    }
+
+    case 'skipped': {
+      answersEl.querySelector('.empty')?.remove();
+      const note = document.createElement('p');
+      note.className = 'skipped';
+      note.textContent = `Skipped (not a question): "${msg.question}"`;
+      answersEl.prepend(note);
       break;
     }
 

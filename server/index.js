@@ -7,7 +7,7 @@ import 'dotenv/config';
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { loadKnowledge } from './knowledge.js';
-import { answersEnabled, looksLikeQuestion, suggestAnswer } from './answer.js';
+import { answersEnabled, isClearQuestion, looksLikeQuestion, suggestAnswer } from './answer.js';
 import { clearDocs, docsStatus, loadDocs, searchDocs } from './docs.js';
 
 const PORT = Number(process.env.PORT) || 3001;
@@ -109,7 +109,7 @@ wss.on('connection', (client) => {
   const history = []; // finished turns from the other side
   let currentTurn = ''; // final text of the turn in progress
   let lastTurn = '';
-  let answerController = null; // lets a new question cancel an older answer
+  const activeAnswers = new Set(); // in-flight answers, cancelled only if the extension disconnects
 
   send(client, {
     type: 'status',
@@ -125,12 +125,12 @@ wss.on('connection', (client) => {
       send(client, { type: 'error', message: 'Add ANTHROPIC_API_KEY to server/.env for suggested answers.' });
       return;
     }
-    answerController?.abort();
+    // Let every answer finish: a new question no longer cancels the previous answer
     const controller = new AbortController();
-    answerController = controller;
+    activeAnswers.add(controller);
 
     const context = history.filter((t) => t !== turn).slice(-HISTORY_TURNS);
-    console.log(`${force ? 'Answering (manual)' : 'Checking'}: "${turn}"`);
+    console.log(`${force ? 'Question' : 'Maybe a question'}: "${turn}"`);
 
     // Pull the company doc excerpts that best match this question (plus a bit of context)
     const docs = searchDocs(`${context.slice(-1).join(' ')} ${turn}`);
@@ -144,14 +144,24 @@ wss.on('connection', (client) => {
       signal: controller.signal,
       send: (msg) => send(client, msg),
     })
-      .then((answered) => {
-        if (!answered) console.log('  → not a question, skipped');
+      .then(({ answered, reason, stopReason }) => {
+        if (answered) {
+          console.log(`  → answered (stop_reason: ${stopReason})`);
+          return;
+        }
+        console.log(`  → no answer: ${reason}`);
+        if (reason === 'AI replied NO_QUESTION' && !force) {
+          send(client, { type: 'skipped', question: turn });
+        } else {
+          send(client, { type: 'error', message: `No answer for "${turn}": ${reason}` });
+        }
       })
       .catch((err) => {
-        if (controller.signal.aborted) return; // replaced by a newer question
+        if (controller.signal.aborted) return; // call ended
         console.error('Claude error:', err.message);
         send(client, { type: 'error', message: `Claude: ${err.message}` });
-      });
+      })
+      .finally(() => activeAnswers.delete(controller));
   }
 
   function finishTurn() {
@@ -161,7 +171,9 @@ wss.on('connection', (client) => {
     lastTurn = turn;
     history.push(turn);
     if (history.length > 50) history.shift();
-    if (answersEnabled && looksLikeQuestion(turn)) runAnswer(turn, false);
+    if (!answersEnabled) return;
+    if (isClearQuestion(turn)) runAnswer(turn, true); // always answer
+    else if (looksLikeQuestion(turn)) runAnswer(turn, false); // let Claude decide
   }
 
   // ---------- Deepgram ----------
@@ -241,9 +253,10 @@ wss.on('connection', (client) => {
       return;
     }
 
-    // "Answer last question" button
+    // "Answer last question" button, or a typed question
     if (msg.type === 'ask') {
-      const turn = currentTurn.trim() || lastTurn;
+      const typed = typeof msg.text === 'string' ? msg.text.trim().slice(0, 1000) : '';
+      const turn = typed || currentTurn.trim() || lastTurn;
       if (!turn) {
         send(client, { type: 'error', message: 'Nothing to answer yet.' });
         return;
@@ -254,7 +267,7 @@ wss.on('connection', (client) => {
 
   client.on('close', () => {
     console.log('Extension disconnected');
-    answerController?.abort();
+    for (const controller of activeAnswers) controller.abort();
     if (deepgram.readyState === WebSocket.OPEN) {
       deepgram.send(JSON.stringify({ type: 'CloseStream' }));
       setTimeout(() => deepgram.terminate(), 1000);

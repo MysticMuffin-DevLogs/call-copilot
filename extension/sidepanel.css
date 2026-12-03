@@ -169,3 +169,32 @@ button.link {
   font-size: 12px;
   text-decoration: underline;
 }
+
+/* Typed question */
+.type-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.type-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid #2a2f36;
+  border-radius: 6px;
+  background: #0d1117;
+  color: #e6e8eb;
+  font: inherit;
+  font-size: 13px;
+}
+
+.type-form button {
+  flex: 0 0 auto;
+}
+
+.skipped {
+  font-size: 11px;
+  color: #6e7681;
+  margin: 0 0 8px;
+}

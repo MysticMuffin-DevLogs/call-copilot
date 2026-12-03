@@ -221,11 +221,30 @@ function parsePage({ url, type, body }) {
 }
 
 function splitMarkdownPages(text, url) {
-  // llms-full.txt is usually many pages separated by top-level headings
-  const parts = text.split(/\n(?=# )/);
-  return parts
-    .map((part) => ({ url, title: titleFromMarkdown(part) || 'Docs', text: part.trim() }))
-    .filter((p) => p.text.length > 100);
+  // Split llms-full.txt into sections at headings, ignoring "#" lines inside code blocks
+  const sections = [];
+  let title = 'Docs';
+  let lines = [];
+  let inCode = false;
+
+  const flush = () => {
+    const body = lines.join('\n').trim();
+    if (body.length > 100) sections.push({ url, title, text: `${title}\n${body}` });
+    lines = [];
+  };
+
+  for (const line of text.split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) inCode = !inCode;
+    const heading = !inCode && line.match(/^#{1,3}\s+(.+)$/);
+    if (heading) {
+      flush();
+      title = heading[1].trim();
+    } else {
+      lines.push(line);
+    }
+  }
+  flush();
+  return sections;
 }
 
 function titleFromMarkdown(text) {
