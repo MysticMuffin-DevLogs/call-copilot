@@ -2,6 +2,8 @@
 
 A Chrome extension that listens to a call tab (Google Meet, Zoom web, Teams web) and suggests answers to questions using my resume, my accomplishments, and the company's dev docs.
 
+**New here?** Open [`setup-guide.html`](setup-guide.html) in your browser for a step-by-step Windows/Mac setup walkthrough.
+
 ## How it works
 
 ```

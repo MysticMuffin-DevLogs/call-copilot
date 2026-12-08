@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Call Copilot · Setup Guide</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --ink: #1b1f24;
+    --muted: #5b6470;
+    --line: #e3e6ea;
+    --accent: #2563eb;
+    --accent-soft: #e8efff;
+    --good: #15803d;
+    --good-soft: #e7f6ec;
+    --warn: #b45309;
+    --warn-soft: #fdf3e2;
+    --code-bg: #0f172a;
+    --code-ink: #e2e8f0;
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+
+  body {
+    margin: 0;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+  }
+
+  a { color: var(--accent); }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    background: #eef1f5;
+    padding: 0.1em 0.35em;
+    border-radius: 5px;
+  }
+
+  /* ---------- Top bar ---------- */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 28px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+
+  .logo {
+    width: 30px; height: 30px;
+    display: grid; place-items: center;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 15px;
+  }
+
+  .os-switch {
+    display: inline-flex;
+    padding: 4px;
+    background: #eef1f5;
+    border-radius: 999px;
+  }
+
+  .os-switch button {
+    border: 0;
+    background: transparent;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .os-switch button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  }
+
+  /* ---------- Layout ---------- */
+  .layout {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 760px);
+    gap: 40px;
+    justify-content: center;
+    padding: 32px 28px 80px;
+  }
+
+  nav.toc {
+    position: sticky;
+    top: 84px;
+    align-self: start;
+    font-size: 14px;
+  }
+
+  .toc-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 10px;
+  }
+
+  .toc ol { list-style: none; margin: 0; padding: 0; }
+
+  .toc a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .toc a:hover { background: #eef1f5; }
+
+  .toc .tick {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    border: 2px solid var(--line);
+    flex: none;
+  }
+
+  .toc a.done .tick { background: var(--good); border-color: var(--good); }
+
+  .progress {
+    margin-top: 16px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+  }
+
+  .progress span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--good);
+    transition: width 0.3s;
+  }
+
+  .progress-label { margin-top: 6px; font-size: 12px; color: var(--muted); }
+
+  /* ---------- Hero ---------- */
+  .hero h1 { font-size: 34px; line-height: 1.2; margin: 0 0 10px; }
+  .hero p.lead { font-size: 18px; color: var(--muted); margin: 0 0 24px; }
+
+  .flow {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    align-items: stretch;
+    margin: 0 0 8px;
+  }
+
+  .flow .node {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px;
+    font-size: 13px;
+    text-align: center;
+    position: relative;
+  }
+
+  .flow .node b { display: block; font-size: 14px; }
+  .flow .node:not(:last-child)::after {
+    content: "→";
+    position: absolute;
+    right: -9px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .caption { font-size: 13px; color: var(--muted); margin: 0 0 28px; }
+
+  /* ---------- Cards ---------- */
+  section.card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 24px 28px;
+    margin: 0 0 20px;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 8px;
+  }
+
+  .num {
+    flex: none;
+    width: 34px; height: 34px;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  section.card.done .num { background: var(--good); color: #fff; }
+
+  .card-head h2 { margin: 2px 0 0; font-size: 21px; flex: 1; }
+  .card-head .time { font-size: 13px; color: var(--muted); white-space: nowrap; margin-top: 6px; }
+
+  .card h3 { font-size: 16px; margin: 20px 0 6px; }
+  .card ol, .card ul { padding-left: 22px; }
+  .card li { margin: 4px 0; }
+
+  .done-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  section.card.done .done-toggle { border-color: var(--good); color: var(--good); background: var(--good-soft); }
+
+  /* ---------- Code ---------- */
+  .code {
+    position: relative;
+    margin: 10px 0;
+    background: var(--code-bg);
+    border-radius: 10px;
+  }
+
+  .code pre {
+    margin: 0;
+    padding: 14px 16px;
+    overflow-x: auto;
+    color: var(--code-ink);
+    font: 14px/1.55 var(--mono);
+  }
+
+  .code .label {
+    position: absolute;
+    top: 8px;
+    right: 70px;
+    font-size: 11px;
+    color: #94a3b8;
+    font-family: var(--mono);
+  }
+
+  .copy {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    border: 0;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font: 600 12px system-ui, sans-serif;
+    background: #1e293b;
+    color: #cbd5e1;
+    cursor: pointer;
+  }
+
+  .copy:hover { background: #334155; }
+
+  /* ---------- Callouts ---------- */
+  .note, .warn, .tip {
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin: 14px 0;
+    font-size: 15px;
+  }
+
+  .note { background: var(--accent-soft); }
+  .tip { background: var(--good-soft); }
+  .warn { background: var(--warn-soft); }
+  .note strong, .tip strong, .warn strong { display: block; margin-bottom: 2px; }
+
+  /* ---------- Tables ---------- */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+
+  /* ---------- OS switching ---------- */
+  body.os-win [data-os="mac"],
+  body.os-mac [data-os="win"] { display: none !important; }
+
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 40px; }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); padding: 20px 16px 60px; }
+    nav.toc { display: none; }
+    .flow { grid-template-columns: 1fr; }
+    .flow .node:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -15px; transform: translateX(-50%); }
+    .topbar { padding: 10px 16px; }
+  }
+</style>
+</head>
+<body class="os-win">
+
+<header class="topbar">
+  <div class="brand"><div class="logo">CC</div>Call Copilot · Setup Guide</div>
+  <div class="os-switch" role="group" aria-label="Choose your computer">
+    <button type="button" data-set-os="win" aria-pressed="true">Windows</button>
+    <button type="button" data-set-os="mac" aria-pressed="false">Mac</button>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc" aria-label="Steps">
+    <p class="toc-title">Steps</p>
+    <ol id="toc"></ol>
+    <div class="progress"><span id="progress-bar"></span></div>
+    <div class="progress-label" id="progress-label">0 of 0 done</div>
+  </nav>
+
+  <main>
+    <div class="hero">
+      <h1>Set up Call Copilot</h1>
+      <p class="lead">A Chrome extension that listens to your call tab and suggests short, natural answers from your own experience and the company's developer docs. About 30 minutes to set up.</p>
+
+      <div class="flow" aria-label="How it works">
+        <div class="node"><b>Call tab</b>Meet, Zoom or Teams in Chrome</div>
+        <div class="node"><b>Extension</b>captures tab audio</div>
+        <div class="node"><b>Local server</b>runs on your computer</div>
+        <div class="node"><b>Deepgram + Claude</b>transcribe, then answer</div>
+        <div class="node"><b>Side panel</b>suggested answer</div>
+      </div>
+      <p class="caption">Your API keys and personal files stay on your computer. Only the call audio goes to Deepgram, and only questions and short excerpts go to Claude.</p>
+    </div>
+
+    <!-- 0. Before you start -->
+    <section class="card" data-step="before" data-title="Before you start">
+      <div class="card-head"><div class="num">0</div><h2>Before you start</h2><span class="time">5 min</span></div>
+      <p>You need three accounts and one browser:</p>
+      <table>
+        <thead><tr><th>What</th><th>Why</th><th>Cost</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://www.google.com/chrome/" target="_blank" rel="noopener">Google Chrome</a></td><td>The extension only runs in Chrome.</td><td>Free</td></tr>
+          <tr><td><a href="https://console.deepgram.com/" target="_blank" rel="noopener">Deepgram</a></td><td>Live speech-to-text for the call audio.</td><td>Free starter credit</td></tr>
+          <tr><td><a href="https://console.anthropic.com/" target="_blank" rel="noopener">Anthropic Console</a></td><td>Claude writes the suggested answers.</td><td>Prepaid credits, a few cents per call</td></tr>
+          <tr><td><a href="https://github.com/" target="_blank" rel="noopener">GitHub</a></td><td>To download the code.</td><td>Free</td></tr>
+        </tbody>
+      </table>
+      <div class="note"><strong>A Claude subscription doesn't cover API use.</strong>Claude Pro or Max is billed separately from the Anthropic Console. Add a small amount of credit (around $5) in the Console under Billing.</div>
+      <div class="warn"><strong>Use it responsibly.</strong>Many companies don't allow AI help during interviews, and some places require everyone's consent to transcribe a call. Check the rules before using it on a live call. It's always fine for practice and prep.</div>
+      <button class="done-toggle" type="button">Mark as done</button>
+    </section>
+
+    <!-- 1. Install tools -->
+    <section class="card" data-step="tools" data-title="Install the tools">
+      <div class="card-head"><div class="num">1</div><h2>Install the tools</h2><span class="time">10 min</span></div>
+
+      <div data-os="win">
+        <ol>
+          <li><strong>Git:</strong> download and install <a href="https://git-scm.com/download/win" target="_blank" rel="noopener">Git for Windows</a>. The default options are fine. It also installs <em>Git Bash</em>.</li>
+          <li><strong>Node.js:</strong> install the <strong>LTS</strong> version from <a href="https://nodejs.org/" target="_blank" rel="noopener">nodejs.org</a>.</li>
+          <li><strong>VS Code</strong> (recommended): install it from <a href="https://code.visualstudio.com/" target="_blank" rel="noopener">code.visualstudio.com</a>.</li>
+        </ol>
+        <p>Open a <strong>new</strong> PowerShell window and check that both installed:</p>
+      </div>
+
+      <div data-os="mac">
+        <ol>
+          <li><strong>Git:</strong> open <strong>Terminal</strong> (Cmd+Space, type "Terminal") and run the command below. Click <strong>Install</strong> in the popup.</li>
+          <li><strong>Node.js:</strong> install the <strong>LTS</strong> version (.pkg) from <a href="https://nodejs.org/" target="_blank" rel="noopener">nodejs.org</a>.</li>
+          <li><strong>VS Code</strong> (recommended): install it from <a href="https://code.visualstudio.com/" target="_blank" rel="noopener">code.visualstudio.com</a>. Then press Cmd+Shift+P and run <em>Shell Command: Install 'code' command in PATH</em>.</li>
+        </ol>
+        <div class="code" data-lang="Terminal"><pre>xcode-select --install</pre></div>
+        <p>Then open a <strong>new</strong> Terminal window and check:</p>
+      </div>
+
+      <div class="code" data-lang="both"><pre>git --version
+node -v</pre></div>
+      <p>You should see a Git version and a Node version of <code>v22</code> or higher.</p>
+      <button class="done-toggle" type="button">Mark as done</button>
+    </section>
+
+    <!-- 2. Get the code -->
+    <section class="card" data-step="code" data-title="Get the code">
+      <div class="card-head"><div class="num">2</div><h2>Get the code</h2><span class="time">3 min</span></div>
+      <div class="warn"><strong>Avoid cloud-synced folders.</strong>
+        <span data-os="win">Don't put the project in a OneDrive-synced folder (Desktop or Documents are often synced). Sync can overwrite your files with older copies. Use <code>C:\repos</code>.</span>
+        <span data-os="mac">If iCloud "Desktop &amp; Documents" sync is on, don't put the project on your Desktop or in Documents. Sync can overwrite your files with older copies. Use <code>~/repos</code>.</span>
+      </div>
+
+      <div data-os="win">
+        <div class="code" data-lang="PowerShell"><pre>mkdir C:\repos
+cd C:\repos
+git clone https://github.com/MysticMuffin-DevLogs/call-copilot.git
+cd call-copilot</pre></div>
+      </div>
+      <div data-os="mac">
+        <div class="code" data-lang="Terminal"><pre>mkdir -p ~/repos
+cd ~/repos
+git clone https://github.com/MysticMuffin-DevLogs/call-copilot.git
+cd call-copilot</pre></div>
+      </div>
+
+      <p>If the repository is private, Git will ask you to sign in to GitHub. You need to be added as a collaborator first. Alternatively, in VS Code use <em>Git: Clone</em> → <em>Clone from GitHub</em>, which handles sign-in in the browser.</p>
+      <p>You should now have a <code>call-copilot</code> folder containing <code>server</code>, <code>extension</code> and <code>README.md</code>.</p>
+      <button class="done-toggle" type="button">Mark as done</button>
+    </section>
+
+    <!-- 3. Knowledge -->
+    <section class="card" data-step="knowledge" data-title="Add your experience">
+      <div class="card-head"><div class="num">3</div><h2>Add your experience</h2><span class="time">20+ min</span></div>
+      <p>The copilot answers questions about you <strong>only</strong> from files in a <code>knowledge</code> folder. This folder is ignored by Git, so your personal info never goes to GitHub.</p>
+      <ol>
+        <li>Create a folder named <code>knowledge</code> inside <code>call-copilot</code>.</li>
+        <li>Save your resume in it as a <code>.txt</code> or <code>.md</code> file. In Google Docs: <em>File → Download → Plain text</em>.</li>
+        <li>Create <code>accomplishments.md</code> with your best stories. Use the template below.</li>
+      </ol>
+
+      <div data-os="win"><div class="code" data-lang="PowerShell"><pre>mkdir knowledge</pre></div></div>
+      <div data-os="mac"><div class="code" data-lang="Terminal"><pre>mkdir knowledge</pre></div></div>
+
+      <h3>Story template for <code>accomplishments.md</code></h3>
+      <div class="code" data-lang="markdown"><pre>### Took over a stalled product launch
+- **Role / Company / When:** Engagement Manager, Acme, 2023
+- **Tags:** ownership, leadership, cross-functional, launch
+- **Situation:** What was going on?
+- **Problem:** What was at stake?
+- **Action:** What did I do, and which teams did I bring together?
+- **Result:** The outcome, with a number if possible.
+- **Lesson:** One sentence I'd say in an interview.</pre></div>
+      <div class="tip"><strong>What makes answers good</strong>Specific numbers, the teams you worked with, and the technical calls you made. The copilot can only use what's written here and never invents experience.</div>
+      <button class="done-toggle" type="button">Mark as done</button>
+    </section>
+
+    <!-- 4. Keys -->
+    <section class="card" data-step="keys" data-title="Add your API keys">
+      <div class="card-head"><div class="num">4</div><h2>Add your API keys</h2><span class="time">5 min</span></div>
+      <ol>
+        <li><strong>Deepgram:</strong> in the <a href="https://console.deepgram.com/" target="_blank" rel="noopener">Deepgram console</a>, create an API key and copy it.</li>
+        <li><strong>Anthropic:</strong> in the <a href="https://console.anthropic.com/" target="_blank" rel="noopener">Anthropic Console</a>, go to <em>API Keys</em>, create a key and copy it.</li>
+        <li>Create your <code>.env</code> file from the example and open it:</li>
+      </ol>
+      <div data-os="win"><div class="code" data-lang="PowerShell"><pre>cd server
+Copy-Item .env.example .env
+code .env</pre></div></div>
+      <div data-os="mac"><div class="code" data-lang="Terminal"><pre>cd server
+cp .env.example .env
+code .env</pre></div></div>
+      <p>Paste each key after its <code>=</code> sign and save:</p>
+      <div class="code" data-lang=".env"><pre>DEEPGRAM_API_KEY=paste-your-deepgram-key
+ANTHROPIC_API_KEY=paste-your-anthropic-key</pre></div>
+      <div class="warn"><strong>Keep keys private.</strong>Don't paste keys into chats or emails, or commit them. <code>.env</code> is already in <code>.gitignore</code>. If a key is ever exposed, delete it in the console and create a new one.</div>
+      <button class="done-toggle" type="button">Mark as done</button>
+    </section>
+
+    <!-- 5. Server -->
+    <section class="card" data-step="server" data-title="Start the server">
+      <div class="card-head"><div class="num">5</div><h2>Start the server</h2><span class="time">2 min</span></div>
+      <p>From the <code>server</code> folder:</p>
+      <div class="code" data-lang="both"><pre>npm install
+npm start</pre></div>
+      <p>You should see:</p>
+      <div class="code" data-lang="output"><pre>Call Copilot server running on http://localhost:3001</pre></div>
+      <p>Leave this window open while you use the copilot. Press <strong>Ctrl+C</strong> to stop it.</p>
+      <button class="done-toggle" type="button">Mark as done</button>
+    </section>
+
+    <!-- 6. Extension -->
+    <section class="card" data-step="extension" data-title="Load the Chrome extension">
+      <div class="card-head"><div class="num">6</div><h2>Load the Chrome extension</h2><span class="time">2 min</span></div>
+      <ol>
+        <li>In Chrome, go to <code>chrome://extensions</code>.</li>
+        <li>Turn on <strong>Developer mode</strong> (top right).</li>
+        <li>Click <strong>Load unpacked</strong> and select the <code>extension</code> folder inside <code>call-copilot</code>.
+          <span data-os="mac">In the file picker, Cmd+Shift+G lets you paste a path.</span></li>
+        <li>Click the puzzle-piece icon in the toolbar and <strong>pin</strong> Call Copilot.</li>
+      </ol>
+      <button class="done-toggle" type="button">Mark as done</button>
+    </section>
+
+    <!-- 7. Test -->
+    <section class="card" data-step="test" data-title="Test it">
+      <div class="card-head"><div class="num">7</div><h2>Test it</h2><span class="time">5 min</span></div>
+      <ol>
+        <li>Open a Google Meet in Chrome.</li>
+        <li>Click the <strong>Call Copilot</strong> icon <em>while on that tab</em>. The side panel opens.</li>
+        <li>Optional: under <strong>Company docs</strong>, enter the company's developer docs URL (for example <code>docs.bvnk.com</code>) and click <strong>Load</strong>.</li>
+        <li>Click <strong>Start listening</strong>. The panel shows <em>Knowledge loaded: …</em> with your files.</li>
+        <li>Quick test: type <em>Tell me about a time you took ownership of a project</em> in <strong>Type a question…</strong> and click <strong>Ask</strong>.</li>
+        <li>Voice test: join the same Meet from your phone and ask a question out loud.</li>
+      </ol>
+      <div class="note"><strong>It only hears the tab.</strong>Your own microphone isn't captured. On a real call, the copilot hears the other people, which is what you want. Asking a question out loud at your desk won't trigger it.</div>
+      <button class="done-toggle" type="button">Mark as done</button>
+    </section>
+
+    <!-- 8. Daily use -->
+    <section class="card" data-step="daily" data-title="Everyday use">
+      <div class="card-head"><div class="num">8</div><h2>Everyday use</h2><span class="time">1 min</span></div>
+      <h3>Before each call</h3>
+      <ol>
+        <li>Start the server (<code>npm start</code> in the <code>server</code> folder).</li>
+        <li>Join the call <strong>in Chrome</strong>, not the Zoom or Teams desktop app.</li>
+        <li>Click the Call Copilot icon on the call tab, load the company's docs if needed, and click <strong>Start listening</strong>.</li>
+      </ol>
+
+      <h3>Optional: a one-word start command</h3>
+      <div data-os="mac">
+        <div class="code" data-lang="Terminal"><pre>echo 'alias copilot="cd ~/repos/call-copilot/server &amp;&amp; npm start"' &gt;&gt; ~/.zshrc
+source ~/.zshrc</pre></div>
+        <p>From then on, type <code>copilot</code> in Terminal.</p>
+      </div>
+      <div data-os="win">
+        <div class="code" data-lang="PowerShell"><pre>if (!(Test-Path $PROFILE)) { New-Item -Type File -Force $PROFILE | Out-Null }
+Add-Content $PROFILE 'function copilot { Set-Location C:\repos\call-copilot\server; npm start }'
+. $PROFILE</pre></div>
+        <p>From then on, type <code>copilot</code> in PowerShell. If PowerShell blocks the profile script, run <code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code> once.</p>
+      </div>
+
+      <h3>Getting updates</h3>
+      <div class="code" data-lang="both"><pre>git pull</pre></div>
+      <p>After pulling, restart the server and click <strong>reload</strong> on Call Copilot in <code>chrome://extensions</code>.</p>
+      <button class="done-toggle" type="button">Mark as done</button>
+    </section>
+
+    <!-- 9. Troubleshooting -->
+    <section class="card" data-step="help" data-title="Troubleshooting" data-nocount="true">
+      <div class="card-head"><div class="num">?</div><h2>Troubleshooting</h2></div>
+      <table>
+        <thead><tr><th>What you see</th><th>Fix</th></tr></thead>
+        <tbody>
+          <tr><td><code>node</code> or <code>git</code> "not found"</td><td>Install it (step 1), then open a <strong>new</strong> terminal window.</td></tr>
+          <tr><td>Server stops: <code>Missing DEEPGRAM_API_KEY</code></td><td><code>server/.env</code> is missing or the key is blank (step 4).</td></tr>
+          <tr><td><code>EADDRINUSE</code> / port 3001 in use</td><td>
+            <span data-os="win">A server is already running. Close the other terminal, or run <code>Stop-Process -Id (Get-NetTCPConnection -LocalPort 3001).OwningProcess</code>.</span>
+            <span data-os="mac">A server is already running. Run <code>lsof -ti :3001 | xargs kill</code>.</span>
+          </td></tr>
+          <tr><td>Panel: "Can't reach the local server"</td><td>Start the server (step 5).</td></tr>
+          <tr><td>Panel: "Click the Call Copilot icon while on the call tab"</td><td>Click the toolbar icon on the call tab, then Start. Do this again after reloading the page.</td></tr>
+          <tr><td>Panel: "No files in the knowledge folder"</td><td>The <code>knowledge</code> folder is missing or in the wrong place (step 3).</td></tr>
+          <tr><td>Red "No answer…" or "answer stopped early"</td><td>Check the <code>→</code> line in the server terminal. It says why.</td></tr>
+          <tr><td>Docs: "Found almost no text"</td><td>That site loads with JavaScript. Try its API reference page, or check whether it has <code>/llms.txt</code>.</td></tr>
+          <tr><td>A change doesn't show up</td><td>Restart the server, and reload the extension in <code>chrome://extensions</code>.</td></tr>
+          <tr><td>Files keep reverting to older versions</td><td>Move the project out of OneDrive or iCloud (step 2), and close files in your editor before pulling changes.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>Call Copilot · <a href="https://github.com/MysticMuffin-DevLogs/call-copilot" target="_blank" rel="noopener">GitHub</a></footer>
+  </main>
+</div>
+
+<script>
+  (function () {
+    // Safe storage: works when allowed, silently does nothing otherwise
+    const store = {
+      get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+      set(key, value) { try { localStorage.setItem(key, value); } catch {} },
+    };
+
+    // ---------- OS switch ----------
+    function setOS(os) {
+      document.body.classList.toggle('os-win', os === 'win');
+      document.body.classList.toggle('os-mac', os === 'mac');
+      document.querySelectorAll('[data-set-os]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.setOs === os));
+      });
+      store.set('cc-os', os);
+    }
+
+    const guessed = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? 'mac' : 'win';
+    setOS(store.get('cc-os') || guessed);
+    document.querySelectorAll('[data-set-os]').forEach((btn) => {
+      btn.addEventListener('click', () => setOS(btn.dataset.setOs));
+    });
+
+    // ---------- Code block labels + copy buttons ----------
+    document.querySelectorAll('.code').forEach((block) => {
+      const lang = block.dataset.lang;
+      if (lang && lang !== 'both' && lang !== 'output') {
+        const label = document.createElement('span');
+        label.className = 'label';
+        label.textContent = lang;
+        block.appendChild(label);
+      }
+      if (lang === 'output') return;
+      const btn = document.createElement('button');
+      btn.className = 'copy';
+      btn.type = 'button';
+      btn.textContent = 'Copy';
+      btn.addEventListener('click', async () => {
+        const text = block.querySelector('pre').innerText;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'Copied';
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(block.querySelector('pre'));
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          btn.textContent = 'Press Ctrl+C';
+        }
+        setTimeout(() => (btn.textContent = 'Copy'), 1500);
+      });
+      block.appendChild(btn);
+    });
+
+    // ---------- Steps, table of contents, progress ----------
+    const cards = [...document.querySelectorAll('section.card')];
+    const counted = cards.filter((c) => !c.dataset.nocount);
+    const toc = document.getElementById('toc');
+    const saved = new Set(JSON.parse(store.get('cc-done') || '[]'));
+
+    cards.forEach((card) => {
+      card.id = `step-${card.dataset.step}`;
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = `#${card.id}`;
+      a.innerHTML = '<span class="tick"></span>';
+      a.append(card.dataset.title);
+      li.appendChild(a);
+      toc.appendChild(li);
+      card._tocLink = a;
+
+      const toggle = card.querySelector('.done-toggle');
+      if (toggle) {
+        toggle.addEventListener('click', () => {
+          const isDone = !card.classList.contains('done');
+          setDone(card, isDone);
+          if (isDone) {
+            const next = counted[counted.indexOf(card) + 1];
+            if (next && !next.classList.contains('done')) next.scrollIntoView({ behavior: 'smooth' });
+          }
+        });
+      }
+      if (saved.has(card.dataset.step)) setDone(card, true, true);
+    });
+
+    function setDone(card, isDone, silent) {
+      card.classList.toggle('done', isDone);
+      card._tocLink.classList.toggle('done', isDone);
+      const toggle = card.querySelector('.done-toggle');
+      if (toggle) toggle.textContent = isDone ? '✓ Done' : 'Mark as done';
+      if (isDone) saved.add(card.dataset.step);
+      else saved.delete(card.dataset.step);
+      if (!silent) store.set('cc-done', JSON.stringify([...saved]));
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const done = counted.filter((c) => c.classList.contains('done')).length;
+      document.getElementById('progress-bar').style.width = `${(done / counted.length) * 100}%`;
+      document.getElementById('progress-label').textContent = `${done} of ${counted.length} done`;
+    }
+
+    updateProgress();
+  })();
+</script>
+</body>
+</html>

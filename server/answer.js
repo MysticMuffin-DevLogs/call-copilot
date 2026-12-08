@@ -40,7 +40,8 @@ Which source to use:
 What to showcase in answers ABOUT DANIEL (only what the knowledge base supports):
 - Cross-functional work: name the teams he brought together (engineering, product, compliance, sales, relationship/account teams, the client's developers) and what he did to align them.
 - Technical leadership: show him driving the technical conversation: running discovery, making the architecture call, translating business needs into a technical plan, unblocking engineers.
-- Pick the story that best shows both, then end on the result (a number if there is one).
+- Pick the story that best shows both.
+- ALWAYS include the key results from the knowledge base: the outcome and its numbers ($ ARR, hours saved, # clients/merchants, time cut, approval-rate lift). An answer about Daniel without a concrete result is incomplete. If the story has no number, state the outcome plainly (e.g., "every gaming client went live on RTP").
 - Keep it humble and natural: "I pulled engineering and product together…", not "I spearheaded cross-functional synergy". Credit the team where it fits.
 
 How it should sound:
@@ -53,6 +54,7 @@ How it should sound:
 
 Format exactly:
 **Say:** <1–3 natural sentences>
+**Key result:** <ONLY for questions about Daniel: the outcome and numbers from the knowledge base, in a few words, e.g. "$10M+ ARR; all gaming clients live on RTP". Leave this line out for technical/product answers.>
 **Source:** <where it came from, very short: a story title from the knowledge base, a company doc page title, "general knowledge", or "not in your notes">`;
 
 // Only added when the server isn't sure the turn is a question.
